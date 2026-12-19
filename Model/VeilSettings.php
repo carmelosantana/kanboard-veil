@@ -157,6 +157,23 @@ class VeilSettings extends Base
         return array_map('intval', array_keys((new ProjectUserRoleModel($this->container))->getProjectsByUser($userId)));
     }
 
+    /**
+     * The projects the user could hide, id => name, sorted by name. Names come from core's tables, so the settings
+     * page (rendered only while privacy is off) lists every candidate.
+     *
+     * @return array<int, string>
+     */
+    public function accessibleProjects(int $userId): array
+    {
+        $ids = $this->accessibleProjectIds($userId);
+        if ($ids === []) {
+            return [];
+        }
+        $names = $this->db->hashtable(ProjectModel::TABLE)->in('id', $ids)->asc('name')->getAll('id', 'name');
+
+        return array_map('strval', $names);
+    }
+
     private static function wordsError(array $words): ?string
     {
         if (count($words) > self::MAX_WORDS) {

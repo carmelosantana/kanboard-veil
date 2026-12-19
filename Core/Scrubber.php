@@ -45,6 +45,7 @@ final class Scrubber
         private bool $descriptions = false,
         private array $rootAttributes = [],
         private string $label = 'hidden',
+        private string $lockedNote = '',
     ) {
         $this->style = Masker::style($style);
     }
@@ -202,7 +203,8 @@ final class Scrubber
             return;
         }
         $tag = $this->out[$form['index']];
-        $this->out[$form['index']] = substr($tag, 0, -1) . ' data-veil-locked>'
+        $note = $this->lockedNote === '' ? '' : '="' . htmlspecialchars($this->lockedNote, ENT_QUOTES, 'UTF-8') . '"';
+        $this->out[$form['index']] = substr($tag, 0, -1) . ' data-veil-locked' . $note . '>'
             . '<input type="hidden" name="' . self::MASKED_FIELD . '" value="1">';
     }
 
@@ -248,7 +250,7 @@ final class Scrubber
     private function template(string $content): string
     {
         if (preg_match('/<[a-zA-Z!\/]/', $content)) {
-            $inner = new self($this->matcher, $this->style, $this->descriptions, [], $this->label);
+            $inner = new self($this->matcher, $this->style, $this->descriptions, [], $this->label, $this->lockedNote);
             $inner->baseZone = $this->zoneDepth;
 
             return $inner->html($content);
@@ -358,7 +360,7 @@ final class Scrubber
     {
         if (is_string($value)) {
             $new = preg_match('/<[a-zA-Z\/][^>]*>/', $value)
-                ? (new self($this->matcher, $this->style, $this->descriptions, [], $this->label))->plainFragment($value)
+                ? (new self($this->matcher, $this->style, $this->descriptions, [], $this->label, $this->lockedNote))->plainFragment($value)
                 : $this->plain($value);
             $changed = $changed || $new !== $value;
 

@@ -25,6 +25,16 @@ class Plugin extends Base
 
         // Spec F9: the stylesheet is one of the few things Veil adds while privacy is off.
         $this->hook->on('template:layout:css', ['template' => 'plugins/Veil/Assets/css/veil.css']);
+        $this->helper->register('veil', '\\Kanboard\\Plugin\\Veil\\Helper\\VeilHelper');
+        $this->template->hook->attach('template:user:sidebar:actions', 'Veil:user/sidebar');
+        // Spec F2: without Harbor's user-menu rows the toggle is one item in core's dropdown.
+        $this->template->hook->attachCallable('template:header:dropdown', 'Veil:header/dropdown',
+            static fn () => ['menu_rows' => self::harborDrawsMenuRow()]);
+
+        $this->route->addRoute('privacy', 'VeilController', 'show', 'Veil');
+        $this->route->addRoute('privacy/save', 'VeilController', 'save', 'Veil');
+        $this->route->addRoute('privacy/hidden', 'VeilController', 'hidden', 'Veil');
+        $this->route->addRoute('privacy/toggle/:mode', 'VeilController', 'toggle', 'Veil');
 
         // Spec R6: dashboard tasks, subtasks and projects (admins' task queries have no project restriction).
         $container = $this->container;
@@ -39,6 +49,13 @@ class Plugin extends Base
         }
         $this->dispatcher->addListener('app.bootstrap', static fn () => $container['veilLifecycle']->bootstrap());
         $this->dispatcher->addListener(AuthenticationManager::EVENT_SUCCESS, static fn () => $container['veilLifecycle']->authenticated());
+    }
+
+    /** Harbor draws the privacy row in its user menu when it offers the rows hook (Harbor 2.9.0 and later). */
+    public static function harborDrawsMenuRow(): bool
+    {
+        return class_exists('Kanboard\\Plugin\\Harbor\\Plugin')
+            && defined('Kanboard\\Plugin\\Harbor\\Plugin::USER_MENU_ROWS_HOOK');
     }
 
     public function getPluginName()

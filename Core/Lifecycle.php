@@ -116,6 +116,7 @@ class Lifecycle extends Base
                     in_array('descriptions', $settings['categories'], true),
                     $root,
                     t('hidden'),
+                    t('Read-only while privacy is on'),
                 );
             },
             static fn (): array => headers_list(),

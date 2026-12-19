@@ -100,6 +100,15 @@ class ScrubberTest extends Base
         $this->assertSame(1, substr_count($out, '<input type="hidden" name="veil_masked" value="1">'));
     }
 
+    public function testTheLockedFormCarriesItsNoteForTheStylesheet(): void
+    {
+        $matcher = new Matcher(['Dana']);
+        $out = (new Scrubber($matcher, 'blocks', lockedNote: 'Read-only "now"'))
+            ->html('<form method="post"><textarea name="c">Hi Dana</textarea></form>');
+
+        $this->assertStringContainsString('<form method="post" data-veil-locked="Read-only &quot;now&quot;">', $out);
+    }
+
     public function testDescriptionsCategoryMasksTheWholeEditorTemplate(): void
     {
         $editor = $this->container['helper']->form->textEditor('description', ['description' => 'Nothing sensitive here']);

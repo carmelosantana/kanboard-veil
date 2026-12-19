@@ -1,1 +1,238 @@
-/* Veil: privacy mode. Colours follow Harbor tokens with fallbacks. */
+/* Veil: privacy mode. Colours follow Harbor tokens with fallbacks, so plain Kanboard looks right too.
+ * The server writes every mask into the page, so nothing here hides text: without this file a mask is still
+ * a row of glyphs. These rules only give each style its look and keep the layout steady. */
+
+/* ---- masks ------------------------------------------------------------------------------------ */
+.veil-mask {
+    color: var(--muted-foreground, #6b6b6b);
+    font-variant-ligatures: none;
+    overflow-wrap: anywhere;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+/* █ is wider than an average letter and leaves hairline seams: tighten and shrink. */
+.veil-blocks {
+    font-size: .84em;
+    letter-spacing: -.06em;
+    line-height: 1;
+}
+
+.veil-ascii {
+    letter-spacing: .04em;
+}
+
+.veil-first {
+    letter-spacing: .02em;
+}
+
+/* Blur and pixelate draw ▒ glyphs: blur softens them into a bar, pixelate keeps their grain. */
+.veil-blur,
+.veil-pixelate {
+    display: inline-block;
+    max-width: 100%;
+    overflow: hidden;
+    vertical-align: bottom;
+    letter-spacing: -.08em;
+    line-height: 1.1;
+}
+
+.veil-blur {
+    filter: blur(.18em);
+    opacity: .85;
+}
+
+.veil-pixelate {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: .9em;
+    image-rendering: pixelated;
+}
+
+html.theme-light .veil-mask {
+    color: var(--muted-foreground, #5f5a54);
+}
+
+html.theme-light .veil-blur {
+    opacity: .7;
+}
+
+/* Inside a link, button or badge the mask takes the surrounding colour. */
+:is(a, button, .btn, .task-board-title, .dropdown-menu, h1, h2, h3) .veil-mask {
+    color: inherit;
+}
+
+/* ---- avatars ---------------------------------------------------------------------------------- */
+html[data-veil-avatars] .avatar {
+    overflow: hidden;
+    border-radius: 50%;
+}
+
+html[data-veil-avatars] .avatar > *,
+html[data-veil-avatars] img.avatar {
+    filter: blur(5px) saturate(.6);
+}
+
+/* ---- read-only forms (spec F6) ---------------------------------------------------------------- */
+form[data-veil-locked]::before {
+    content: attr(data-veil-locked);
+    display: block;
+    margin: 0 0 var(--space-2, .5rem);
+    padding: .4rem .6rem;
+    border: 1px solid var(--border, #d4d4d4);
+    border-radius: var(--radius-md, 6px);
+    background: var(--muted, #f4f4f4);
+    color: var(--muted-foreground, #555);
+    font-size: .8125rem;
+}
+
+form[data-veil-locked=""]::before {
+    content: none;
+}
+
+form[data-veil-locked] :is(button[type="submit"], input[type="submit"], button:not([type])) {
+    opacity: .5;
+    cursor: not-allowed;
+}
+
+/* ---- toggle in core's dropdown (spec F2) ------------------------------------------------------ */
+.veil-dropdown form {
+    margin: 0;
+}
+
+.veil-dropdown-toggle {
+    display: flex;
+    align-items: center;
+    gap: .25rem;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.veil-dropdown-toggle:focus-visible {
+    outline: 2px solid var(--ring, #3b82f6);
+    outline-offset: 2px;
+}
+
+/* ---- settings page (spec F3) ------------------------------------------------------------------ */
+.veil-intro {
+    max-width: 44rem;
+    color: var(--muted-foreground, #555);
+}
+
+.veil-settings {
+    display: grid;
+    gap: var(--space-4, 1rem);
+    max-width: 44rem;
+}
+
+.veil-group {
+    display: grid;
+    gap: var(--space-2, .5rem);
+    margin: 0;
+    padding: var(--space-3, .75rem) var(--space-4, 1rem);
+    border: 1px solid var(--border, #d4d4d4);
+    border-radius: var(--radius, 8px);
+    background: var(--card, transparent);
+}
+
+.veil-group legend {
+    padding: 0 .25rem;
+    font-weight: 600;
+}
+
+.veil-group textarea {
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.veil-check {
+    display: flex;
+    align-items: baseline;
+    gap: .5rem;
+    font-weight: normal;
+    cursor: pointer;
+}
+
+.veil-check small {
+    display: block;
+    color: var(--muted-foreground, #666);
+}
+
+.veil-styles {
+    grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+}
+
+.veil-styles legend {
+    grid-column: 1 / -1;
+}
+
+.veil-style {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: .25rem .5rem;
+    padding: .5rem .6rem;
+    border: 1px solid var(--border, #d4d4d4);
+    border-radius: var(--radius-md, 6px);
+    font-weight: normal;
+    cursor: pointer;
+}
+
+.veil-style:has(input:checked) {
+    border-color: var(--primary, #3b82f6);
+    box-shadow: 0 0 0 1px var(--primary, #3b82f6);
+}
+
+.veil-style:has(input:focus-visible) {
+    outline: 2px solid var(--ring, #3b82f6);
+    outline-offset: 2px;
+}
+
+.veil-style-sample {
+    grid-column: 1 / -1;
+    min-height: 1.4em;
+}
+
+.veil-styles .veil-error {
+    grid-column: 1 / -1;
+}
+
+.veil-projects {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+    gap: .35rem 1rem;
+}
+
+.veil-count {
+    margin: 0;
+}
+
+.veil-error {
+    margin: 0;
+}
+
+/* ---- neutral page (spec F5) ------------------------------------------------------------------- */
+.veil-hidden {
+    max-width: 32rem;
+    margin: var(--space-8, 3rem) auto;
+    text-align: center;
+}
+
+.veil-hidden h2 {
+    margin-bottom: var(--space-2, .5rem);
+}
+
+@media (max-width: 640px) {
+    .veil-group {
+        padding: var(--space-3, .75rem);
+    }
+
+    .veil-styles {
+        grid-template-columns: 1fr 1fr;
+    }
+}
