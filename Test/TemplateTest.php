@@ -8,6 +8,7 @@ use DOMDocument;
 use DOMXPath;
 use Kanboard\Core\Security\Role;
 use Kanboard\Plugin\Veil\Core\Masker;
+use Kanboard\Plugin\Harbor\Plugin as HarborPlugin;
 use Kanboard\Plugin\Veil\Plugin;
 
 /** Sidebar link, dropdown fallback and settings form markup (spec F2, F3; plan Task 9). */
@@ -66,6 +67,39 @@ class TemplateTest extends VeilHarness
         $html = $this->container['helper']->hook->render('template:header:dropdown');
 
         $this->assertSame(!Plugin::harborDrawsMenuRow(), str_contains($html, 'Privacy:'));
+    }
+
+    public function testHarborsUserMenuDrawsThePrivacyRow(): void
+    {
+        if (!class_exists(HarborPlugin::class)) {
+            $this->markTestSkipped('Harbor is not installed beside Veil.');
+        }
+        if (!Plugin::harborDrawsMenuRow()) {
+            $this->assertStringContainsString('Privacy: off', $this->container['helper']->hook->render('template:header:dropdown'));
+            return;
+        }
+        (new HarborPlugin($this->container))->initialize();
+        $this->enable($this->user);
+        $this->container['veilState']->forget();
+
+        $html = $this->render('Harbor:header/user_menu', ['extras' => $this->container['helper']->hook->render('template:header:dropdown')]);
+
+        $this->assertStringContainsString('role="group" aria-label="Privacy"', $html);
+        $this->assertMatchesRegularExpression('~action=toggle&amp;plugin=Veil&amp;mode=on"\s+aria-pressed="true"~', $html);
+        $this->assertMatchesRegularExpression('~action=toggle&amp;plugin=Veil&amp;mode=off"\s+aria-pressed="false"~', $html);
+        $this->assertStringNotContainsString('Privacy: on', $html);
+    }
+
+    public function testThePrivacyRowIsOnlyOfferedToASignedInUser(): void
+    {
+        session_remove('user');
+
+        $rows = [];
+        foreach ($this->container['hook']->getListeners('harbor:user-menu:rows') as $listener) {
+            $rows[] = $listener();
+        }
+
+        $this->assertSame([null], $rows);
     }
 
     public function testEverySettingsControlHasALabel(): void

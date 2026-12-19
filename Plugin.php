@@ -18,6 +18,7 @@ class Plugin extends Base
 {
     public function initialize()
     {
+        $container = $this->container;
         $this->container['veilSettings'] = static fn ($c) => new VeilSettings($c);
         $this->container['veilState'] = static fn ($c) => new VeilState($c);
         $this->container['veilDictionary'] = static fn ($c) => new Dictionary($c);
@@ -31,13 +32,22 @@ class Plugin extends Base
         $this->template->hook->attachCallable('template:header:dropdown', 'Veil:header/dropdown',
             static fn () => ['menu_rows' => self::harborDrawsMenuRow()]);
 
+        // Spec F1: Harbor 2.9.0 draws this as a Privacy On/Off row in its user menu.
+        $this->hook->on('harbor:user-menu:rows', static fn (): ?array => $container['userSession']->isLogged() ? [
+            'label' => t('Privacy'),
+            'plugin' => 'Veil',
+            'controller' => 'VeilController',
+            'action' => 'toggle',
+            'current' => $container['veilState']->settings()['enabled'] ? 'on' : 'off',
+            'options' => ['on' => t('On'), 'off' => t('Off')],
+        ] : null);
+
         $this->route->addRoute('privacy', 'VeilController', 'show', 'Veil');
         $this->route->addRoute('privacy/save', 'VeilController', 'save', 'Veil');
         $this->route->addRoute('privacy/hidden', 'VeilController', 'hidden', 'Veil');
         $this->route->addRoute('privacy/toggle/:mode', 'VeilController', 'toggle', 'Veil');
 
         // Spec R6: dashboard tasks, subtasks and projects (admins' task queries have no project restriction).
-        $container = $this->container;
         foreach (['pagination:dashboard:task:query' => 'tasks.project_id', 'pagination:dashboard:subtask:query' => 'tasks.project_id',
             'pagination:dashboard:project:query' => 'projects.id'] as $hook => $column) {
             $this->hook->on($hook, static function ($query) use ($container, $column) {
