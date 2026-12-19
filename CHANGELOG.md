@@ -4,4 +4,10 @@
 
 ### Added
 
-- Privacy mode: masks people, project names, contacts, money and your own words on every page while it is on.
+- Privacy mode: masks people, project names, contact details, money, task titles, descriptions and your own words on every page while it is on. Masks are written on the server, so no real text reaches the browser.
+- Five mask styles: blocks, dots, first letter, blur and pixelate. Avatars can be blurred.
+- Hidden projects: chosen projects disappear from lists, search and the dashboard, and opening one shows a neutral page.
+- Forms that show masked values are read-only, and the server refuses a save that carries masks.
+- A Privacy On/Off row in Harbor's user menu (Harbor 2.9.0 or newer), or an item in Kanboard's user dropdown.
+- A Privacy page under My profile for each user's own settings.
+- JSON-RPC `getMyVeilSettings` and `saveMyVeilSettings` for the caller's own settings.

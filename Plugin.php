@@ -4,6 +4,7 @@ namespace Kanboard\Plugin\Veil;
 
 use Kanboard\Core\Plugin\Base;
 use Kanboard\Core\Security\AuthenticationManager;
+use Kanboard\Plugin\Veil\Api\VeilProcedure;
 use Kanboard\Plugin\Veil\Core\Lifecycle;
 use Kanboard\Plugin\Veil\Core\VeilState;
 use Kanboard\Plugin\Veil\Model\Dictionary;
@@ -57,6 +58,14 @@ class Plugin extends Base
                 }
             });
         }
+        // Spec F8: agents manage their own settings; API responses are never masked.
+        if (isset($this->container['api'])) {
+            $procedure = new VeilProcedure($this->container);
+            $handler = $this->api->getProcedureHandler();
+            $handler->withCallback('getMyVeilSettings', $procedure->getMyVeilSettings(...));
+            $handler->withCallback('saveMyVeilSettings', $procedure->saveMyVeilSettings(...));
+        }
+
         $this->dispatcher->addListener('app.bootstrap', static fn () => $container['veilLifecycle']->bootstrap());
         $this->dispatcher->addListener(AuthenticationManager::EVENT_SUCCESS, static fn () => $container['veilLifecycle']->authenticated());
     }
