@@ -3,6 +3,11 @@
 namespace Kanboard\Plugin\Veil;
 
 use Kanboard\Core\Plugin\Base;
+use Kanboard\Core\Security\AuthenticationManager;
+use Kanboard\Plugin\Veil\Core\Lifecycle;
+use Kanboard\Plugin\Veil\Core\VeilState;
+use Kanboard\Plugin\Veil\Model\Dictionary;
+use Kanboard\Plugin\Veil\Model\VeilSettings;
 
 /**
  * Veil: a per-user privacy mode for screen-sharing. While it is on, sensitive text is masked in the response body
@@ -13,6 +18,17 @@ class Plugin extends Base
 {
     public function initialize()
     {
+        $this->container['veilSettings'] = static fn ($c) => new VeilSettings($c);
+        $this->container['veilState'] = static fn ($c) => new VeilState($c);
+        $this->container['veilDictionary'] = static fn ($c) => new Dictionary($c);
+        $this->container['veilLifecycle'] = static fn ($c) => new Lifecycle($c);
+
+        // Spec F9: the stylesheet is one of the few things Veil adds while privacy is off.
+        $this->hook->on('template:layout:css', ['template' => 'plugins/Veil/Assets/css/veil.css']);
+
+        $container = $this->container;
+        $this->dispatcher->addListener('app.bootstrap', static fn () => $container['veilLifecycle']->bootstrap());
+        $this->dispatcher->addListener(AuthenticationManager::EVENT_SUCCESS, static fn () => $container['veilLifecycle']->authenticated());
     }
 
     public function getPluginName()
