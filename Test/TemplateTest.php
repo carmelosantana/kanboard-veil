@@ -35,14 +35,15 @@ class TemplateTest extends VeilHarness
         $this->assertStringNotContainsString('Privacy', $other);
     }
 
-    public function testTheDropdownFallbackIsAPostFormWithAToken(): void
+    public function testTheDropdownFallbackIsATokenLinkBackToThisPage(): void
     {
+        $_SERVER['REQUEST_URI'] = '/?controller=BoardViewController&action=show&project_id=4';
         $html = $this->render('Veil:header/dropdown', ['menu_rows' => false]);
 
-        $this->assertMatchesRegularExpression('~<form[^>]+method="post"~', $html);
-        $this->assertStringContainsString('name="csrf_token"', $html);
-        $this->assertStringContainsString('name="return_to"', $html);
-        $this->assertMatchesRegularExpression('~action="[^"]*mode=on~', $html);
+        $this->assertStringNotContainsString('<form', $html);
+        $this->assertMatchesRegularExpression('~<a href="[^"]*action=toggle[^"]*mode=on[^"]*"~', $html);
+        $this->assertMatchesRegularExpression('~href="[^"]*csrf_token=[0-9a-f]{20,}~', $html);
+        $this->assertStringContainsString('return_to=' . rawurlencode('/?controller=BoardViewController&action=show&project_id=4'), $html);
         $this->assertStringContainsString('Privacy: off', $html);
     }
 
@@ -53,7 +54,7 @@ class TemplateTest extends VeilHarness
 
         $html = $this->render('Veil:header/dropdown', ['menu_rows' => false]);
 
-        $this->assertMatchesRegularExpression('~action="[^"]*mode=off~', $html);
+        $this->assertMatchesRegularExpression('~href="[^"]*mode=off~', $html);
         $this->assertStringContainsString('Privacy: on', $html);
     }
 

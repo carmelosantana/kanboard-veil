@@ -13,8 +13,12 @@ class VeilController extends BaseController
 {
     public function toggle(): void
     {
-        if (!$this->requirePost()) {
-            return;
+        // Harbor's row posts a form; core's dropdown fallback is a link carrying the token, as core's logout is,
+        // because core's dropdown removes its menu before a form inside it can submit.
+        if ($this->request->isPost()) {
+            $this->checkCSRFForm();
+        } else {
+            $this->checkCSRFParam();
         }
         $userId = $this->ownUserId();
 
@@ -119,7 +123,9 @@ class VeilController extends BaseController
 
     private function returnTo(): string
     {
-        $returnTo = $this->request->getRawValue('return_to');
+        $returnTo = $this->request->isPost()
+            ? $this->request->getRawValue('return_to')
+            : $this->request->getStringParam('return_to');
         // Accept only an origin-relative URL, as Harbor's density and theme forms do.
         if (!is_string($returnTo) || !preg_match('~^/(?!/)~', $returnTo)
             || str_contains($returnTo, '\\') || preg_match('/[[:cntrl:]]/', $returnTo)) {

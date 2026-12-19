@@ -5,6 +5,7 @@ namespace Kanboard\Plugin\Veil\Model;
 use Kanboard\Core\Base;
 use Kanboard\Model\ProjectModel;
 use Kanboard\Model\TaskModel;
+use Kanboard\Core\Security\Role;
 use Kanboard\Model\UserModel;
 use Kanboard\Plugin\Veil\Core\Matcher;
 use Pimple\Container;
@@ -41,14 +42,18 @@ class Dictionary extends Base
         $terms = [];
 
         if ($on('people')) {
+            $reserved = $this->reservedWords();
             foreach ($this->db->table(UserModel::TABLE)->columns('name', 'username', 'email')->findAll() as $user) {
-                foreach (['name', 'username', 'email'] as $field) {
+                foreach (['name', 'email'] as $field) {
                     if (!empty($user[$field])) {
                         $terms[] = $user[$field];
                     }
                 }
+                if (!empty($user['username']) && !isset($reserved[mb_strtolower($user['username'])])) {
+                    $terms[] = $user['username'];
+                }
                 foreach (preg_split('/\s+/u', trim((string) $user['name'])) ?: [] as $part) {
-                    if (mb_strlen($part) >= Matcher::MIN_TERM_LENGTH) {
+                    if (mb_strlen($part) >= Matcher::MIN_TERM_LENGTH && !isset($reserved[mb_strtolower($part)])) {
                         $terms[] = $part;
                     }
                 }
@@ -87,5 +92,29 @@ class Dictionary extends Base
         $terms = array_values(array_unique(array_filter(array_map('strval', $terms), static fn ($t) => trim($t) !== '')));
 
         return $terms;
+    }
+
+    /**
+     * Words that Kanboard uses as identifiers in form values (roles such as app-admin, colours such as brown).
+     * A username or name part equal to one would mask those values and lock ordinary forms, so it is not a term
+     * on its own; the full name and email still are.
+     *
+     * @return array<string, true>
+     */
+    private function reservedWords(): array
+    {
+        $words = [];
+        foreach ((new \ReflectionClass(Role::class))->getConstants() as $role) {
+            foreach (preg_split('/[-_]/', (string) $role) ?: [] as $part) {
+                $words[$part] = true;
+            }
+        }
+        foreach (array_keys($this->colorModel->getList()) as $color) {
+            foreach (preg_split('/[-_]/', (string) $color) ?: [] as $part) {
+                $words[$part] = true;
+            }
+        }
+
+        return $words;
     }
 }

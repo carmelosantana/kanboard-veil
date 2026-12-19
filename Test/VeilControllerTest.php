@@ -87,15 +87,26 @@ class VeilControllerTest extends VeilHarness
         $this->assertFalse($this->container['userMetadataModel']->exists($this->user, 'veil_enabled'));
     }
 
-    public function testToggleOverGetIsRefused(): void
+    public function testToggleOverGetWithoutTheLinkTokenIsForbiddenWithoutWriting(): void
     {
-        $response = $this->request('toggle', ['mode' => 'on'], method: 'GET');
-        $response->expects($this->once())->method('withHeader')->with('Allow', 'POST')->willReturnSelf();
-        $response->expects($this->once())->method('status')->with(405);
+        $this->request('toggle', ['mode' => 'on'], csrf: false, method: 'GET');
+
+        $this->assertForbidden(fn () => $this->controller()->toggle());
+        $this->assertFalse($this->container['userMetadataModel']->exists($this->user, 'veil_enabled'));
+    }
+
+    public function testToggleOverGetWithTheLinkTokenWorksLikeCoresLogoutLink(): void
+    {
+        // Core's dropdown removes its menu before a form inside it can submit, so the fallback item is a link.
+        $returnTo = '/kanboard/?controller=TaskViewController&action=show&task_id=3';
+        $response = $this->request('toggle', [
+            'mode' => 'on', 'csrf_token' => $this->container['token']->getCSRFToken(), 'return_to' => $returnTo,
+        ], csrf: false, method: 'GET');
+        $response->expects($this->once())->method('redirect')->with($returnTo);
 
         $this->controller()->toggle();
 
-        $this->assertFalse($this->container['userMetadataModel']->exists($this->user, 'veil_enabled'));
+        $this->assertTrue($this->settings($this->user)['enabled']);
     }
 
     public function testToggleForAnotherUserIsForbiddenWithoutWriting(): void

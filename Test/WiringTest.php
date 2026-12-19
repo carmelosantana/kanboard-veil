@@ -73,13 +73,14 @@ class WiringTest extends VeilHarness
     {
         $this->route('BoardViewController');
         $this->boot();
+        $this->container['userModel']->update(['id' => 1, 'name' => 'Ada Streamer']);
         $this->enable(1, ['style' => 'first', 'avatars' => true, 'categories' => ['people']]);
         $this->signIn(1);
         $level = ob_get_level();
         $this->bootstrap();
 
         $this->assertSame($level + 1, ob_get_level());
-        echo '<!DOCTYPE html><html lang="en"><body><p>admin</p></body></html>';
+        echo '<!DOCTYPE html><html lang="en"><body><p>Streamer</p></body></html>';
         $this->container['veilLifecycle']->filter()->flushFromShutdown();
         $this->assertSame($level, ob_get_level());
         $this->expectOutputRegex('#<html lang="en" data-veil="on" data-veil-style="first" data-veil-avatars><body><p><span class="veil-mask veil-first"#');

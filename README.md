@@ -47,6 +47,8 @@ is not.
 - A term split across page markup, such as a name with a bold first word, may not match. Name parts are listed
   separately, so `Dana <b>Whitlock</b>` is still masked.
 - Avatar images are still sent to the browser and blurred with CSS.
+- Links keep their URLs. A search for a masked word keeps it in the address bar and in the result list's sort
+  and page links, which the browser can show when you hover them.
 - Exports, calendar feeds, RSS, file downloads and the API are never masked.
 - If another plugin replaces Kanboard's Markdown renderer in a way Veil cannot extend, whole descriptions cannot
   be masked as blocks. Names and words inside them are still masked, and the settings page shows a warning.

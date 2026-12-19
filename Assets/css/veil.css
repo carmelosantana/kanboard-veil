@@ -94,30 +94,6 @@ form[data-veil-locked] :is(button[type="submit"], input[type="submit"], button:n
     cursor: not-allowed;
 }
 
-/* ---- toggle in core's dropdown (spec F2) ------------------------------------------------------ */
-.veil-dropdown form {
-    margin: 0;
-}
-
-.veil-dropdown-toggle {
-    display: flex;
-    align-items: center;
-    gap: .25rem;
-    width: 100%;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: inherit;
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
-}
-
-.veil-dropdown-toggle:focus-visible {
-    outline: 2px solid var(--ring, #3b82f6);
-    outline-offset: 2px;
-}
-
 /* ---- settings page (spec F3) ------------------------------------------------------------------ */
 .veil-intro {
     max-width: 44rem;

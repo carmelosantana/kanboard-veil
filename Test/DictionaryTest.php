@@ -45,10 +45,27 @@ class DictionaryTest extends Base
         $terms = $this->terms(['categories' => ['people']]);
 
         foreach (['Dana Whitlock', 'dana', 'dana.whitlock@example.com', 'Marcus Oyelaran', 'moyelaran',
-            'marcus.o@example.net', 'Dana', 'Whitlock', 'Marcus', 'Oyelaran', 'admin'] as $term) {
+            'marcus.o@example.net', 'Dana', 'Whitlock', 'Marcus', 'Oyelaran'] as $term) {
             $this->assertContains($term, $terms);
         }
         $this->assertNotContains('Northwind onboarding', $terms);
+    }
+
+    public function testUsernamesAndNamePartsThatAreKanboardIdentifiersAreNotTerms(): void
+    {
+        // A username "admin" would mask the option value app-admin and lock every comment form; a surname "Brown"
+        // would mask the colour value brown and lock every new-task form. The full name and email still match.
+        $this->container['userModel']->update(['id' => 1, 'name' => 'Charlie Brown', 'email' => 'charlie@example.test']);
+        $this->container['userModel']->create(['username' => 'viewer', 'name' => 'Project Member']);
+
+        $terms = $this->terms(['categories' => ['people']]);
+
+        foreach (['admin', 'Brown', 'viewer', 'Project', 'Member'] as $term) {
+            $this->assertNotContains($term, $terms);
+        }
+        foreach (['Charlie Brown', 'Charlie', 'charlie@example.test', 'Project Member'] as $term) {
+            $this->assertContains($term, $terms);
+        }
     }
 
     public function testProjectsAreOnlyThoseTheUserCanAccess(): void
