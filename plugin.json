@@ -1,0 +1,18 @@
+{
+    "name": "Veil",
+    "description": "Privacy mode for screen-sharing: masks names, contacts and chosen words, and hides projects you pick, for you only.",
+    "version": "1.0.0",
+    "author": "Carmelo Santana",
+    "license": "MIT",
+    "homepage": "https://github.com/carmelosantana/kanboard-veil",
+    "kanboard_version": ">=1.2.47",
+    "php_version": ">=8.4",
+    "requires": [],
+    "recommends": [
+        {
+            "plugin": "Harbor",
+            "min_version": "2.9.0",
+            "reason": "Privacy on/off row in the user menu"
+        }
+    ]
+}
