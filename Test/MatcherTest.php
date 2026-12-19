@@ -28,6 +28,7 @@ class MatcherTest extends TestCase
             'word boundary'            => [['Dana'], 'Danagram and Dana', 'Danagram and [[Dana]]'],
             'longest first'            => [['Falcon', 'Project Falcon'], 'see Project Falcon.', 'see [[Project Falcon]].'],
             'whitespace between words' => [['Project Falcon'], "Project\n  Falcon", "[[Project\n  Falcon]]"],
+            'no-break space is space'  => [['Project Falcon'], "Project\u{00A0}Falcon", "[[Project\u{00A0}Falcon]]"],
             'punctuation must match'   => [['Project Falcon'], 'Project-Falcon', 'Project-Falcon'],
             'separate terms stay apart' => [['Dana', 'Whitlock'], 'DanaWhitlock Dana-Whitlock', 'DanaWhitlock [[Dana]]-[[Whitlock]]'],
             'overlap merges'           => [['Northwind onboarding', 'onboarding deck'], 'Northwind onboarding deck', '[[Northwind onboarding deck]]'],
