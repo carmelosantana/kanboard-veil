@@ -110,7 +110,8 @@ final class Scrubber
                 // An unterminated comment would swallow the rest; treat it as text.
                 $this->text($comment);
             } else {
-                $this->out[] = $comment;
+                // Comments are not shown, but they are in the body: mask terms in them too.
+                $this->out[] = '<!--' . $this->plain(substr($comment, 4, -3)) . '-->';
             }
 
             return $end;

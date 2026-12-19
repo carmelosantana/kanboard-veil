@@ -100,6 +100,15 @@ class ScrubberTest extends Base
         $this->assertSame(1, substr_count($out, '<input type="hidden" name="veil_masked" value="1">'));
     }
 
+    public function testCommentsAreScrubbedAndOtherwiseKept(): void
+    {
+        $out = $this->scrubber()->html('<p>a</p><!-- owner: Dana Whitlock --><!-- build 42 -->');
+
+        $this->assertNoTerm($out);
+        $this->assertStringContainsString('<!-- owner: ████ ████████ -->', $out);
+        $this->assertStringContainsString('<!-- build 42 -->', $out);
+    }
+
     public function testTheLockedFormCarriesItsNoteForTheStylesheet(): void
     {
         $matcher = new Matcher(['Dana']);
