@@ -5,6 +5,11 @@ namespace Kanboard\Plugin\Veil\Core;
 use Kanboard\Core\Base;
 use Kanboard\Plugin\Veil\Helper\VeilStewardTextHelper;
 use Kanboard\Plugin\Veil\Helper\VeilTextHelper;
+use Kanboard\Model\ProjectModel;
+use Kanboard\Model\ProjectUserRoleModel;
+use Kanboard\Plugin\Veil\Model\VeilChatProjectModel;
+use Kanboard\Plugin\Veil\Model\VeilProjectModel;
+use Kanboard\Plugin\Veil\Model\VeilProjectUserRoleModel;
 use Pimple\Exception\FrozenServiceException;
 
 /**
@@ -43,7 +48,42 @@ class Lifecycle extends Base
             return;
         }
         $this->started = true;
+        $this->swapModels();
+        if ((new Guard($this->container))->isHiddenRequest()) {
+            $this->response->redirect($this->helper->url->to('VeilController', 'hidden', ['plugin' => 'Veil']));
+
+            return;
+        }
         $this->startBuffer();
+    }
+
+    /**
+     * Spec R6: filtered models, swapped in only while privacy is on. A model another plugin already replaced is
+     * extended when Veil knows it (AgentChat), otherwise left alone and logged; hidden names are still masked.
+     */
+    private function swapModels(): void
+    {
+        $this->swap('projectUserRoleModel', [ProjectUserRoleModel::class => VeilProjectUserRoleModel::class]);
+        $this->swap('projectModel', [
+            ProjectModel::class => VeilProjectModel::class,
+            'Kanboard\\Plugin\\AgentChat\\Model\\ProjectModelWithChatFiles' => VeilChatProjectModel::class,
+        ]);
+    }
+
+    /** @param array<string, string> $replacements registered class => Veil class */
+    private function swap(string $service, array $replacements): void
+    {
+        $current = get_class($this->container[$service]);
+        $replacement = $replacements[$current] ?? null;
+        if ($replacement === null) {
+            if (!in_array($current, $replacements, true)) {
+                $this->logger->warning("Veil: $service is $current; hidden projects stay listed there (their names are masked)");
+            }
+
+            return;
+        }
+        unset($this->container[$service]);
+        $this->container[$service] = static fn ($c) => new $replacement($c);
     }
 
     private function startBuffer(): void

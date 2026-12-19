@@ -112,4 +112,23 @@ class WiringTest extends VeilHarness
         $this->assertSame($level + 1, ob_get_level());
         $this->endBuffers($level);
     }
+
+    public function testAHiddenProjectVisitIsRedirectedToTheNeutralPageWithoutBuffering(): void
+    {
+        $secret = $this->container['projectModel']->create(['name' => 'Secret'], 1, true);
+        $this->route('BoardViewController');
+        $this->container['request'] = new \Kanboard\Core\Http\Request($this->container, [], ['project_id' => (string) $secret]);
+        $this->boot();
+        $this->enable(1, ['hidden' => [$secret]]);
+        $this->signIn(1);
+        $response = $this->createMock(\Kanboard\Core\Http\Response::class);
+        $response->expects($this->once())->method('redirect')->with($this->stringContains('hidden'));
+        unset($this->container['response']);
+        $this->container['response'] = $response;
+        $level = ob_get_level();
+
+        $this->bootstrap();
+
+        $this->assertSame($level, ob_get_level());
+    }
 }

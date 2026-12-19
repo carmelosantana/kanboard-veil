@@ -26,7 +26,17 @@ class Plugin extends Base
         // Spec F9: the stylesheet is one of the few things Veil adds while privacy is off.
         $this->hook->on('template:layout:css', ['template' => 'plugins/Veil/Assets/css/veil.css']);
 
+        // Spec R6: dashboard tasks, subtasks and projects (admins' task queries have no project restriction).
         $container = $this->container;
+        foreach (['pagination:dashboard:task:query' => 'tasks.project_id', 'pagination:dashboard:subtask:query' => 'tasks.project_id',
+            'pagination:dashboard:project:query' => 'projects.id'] as $hook => $column) {
+            $this->hook->on($hook, static function ($query) use ($container, $column) {
+                $hidden = $container['veilState']->hiddenIds();
+                if ($hidden !== []) {
+                    $query->notIn($column, $hidden);
+                }
+            });
+        }
         $this->dispatcher->addListener('app.bootstrap', static fn () => $container['veilLifecycle']->bootstrap());
         $this->dispatcher->addListener(AuthenticationManager::EVENT_SUCCESS, static fn () => $container['veilLifecycle']->authenticated());
     }
