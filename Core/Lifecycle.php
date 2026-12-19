@@ -48,8 +48,20 @@ class Lifecycle extends Base
             return;
         }
         $this->started = true;
+        $guard = new Guard($this->container);
+        if ($guard->isRefusedSave()) {
+            $message = t('Privacy is on, so saving is off. Turn privacy off to save changes.');
+            if ($this->request->isAjax()) {
+                $this->response->json(['error' => $message], 403);
+            } else {
+                $this->flash->failure($message);
+                $this->response->redirect($guard->returnPath());
+            }
+
+            return;
+        }
         $this->swapModels();
-        if ((new Guard($this->container))->isHiddenRequest()) {
+        if ($guard->isHiddenRequest()) {
             $this->response->redirect($this->helper->url->to('VeilController', 'hidden', ['plugin' => 'Veil']));
 
             return;
