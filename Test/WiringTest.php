@@ -33,6 +33,9 @@ class WiringTest extends VeilHarness
 
     public function testStewardsTextHelperIsKeptWhenItsMarkdownFeatureIsOn(): void
     {
+        if (!class_exists(StewardTextHelper::class)) {
+            $this->markTestSkipped('Steward is not installed beside Veil.');
+        }
         $this->container['stewardFeatures'] = new class {
             public function isEnabled(string $feature): bool
             {
