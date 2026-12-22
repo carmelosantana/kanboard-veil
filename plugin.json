@@ -1,7 +1,7 @@
 {
     "name": "Veil",
     "description": "Privacy mode for screen-sharing: masks names, contacts and chosen words, and hides projects you pick, for you only.",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "author": "Carmelo Santana",
     "license": "MIT",
     "homepage": "https://github.com/carmelosantana/kanboard-veil",
