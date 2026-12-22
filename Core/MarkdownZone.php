@@ -8,9 +8,10 @@ namespace Kanboard\Plugin\Veil\Core;
  */
 trait MarkdownZone
 {
-    public function markdown($text, $isPublicLink = false)
+    public function markdown($text, $isPublicLink = false, $projectId = 0)
     {
-        $html = parent::markdown($text, $isPublicLink);
+        // Kanboard 1.2.59 added $projectId; older cores ignore the extra argument.
+        $html = parent::markdown($text, $isPublicLink, $projectId);
         if ($isPublicLink || !isset($this->container['veilState']) || !$this->container['veilState']->zonesWanted()) {
             return $html;
         }

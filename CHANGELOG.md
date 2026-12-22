@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Works on Kanboard 1.2.59 and newer. Core added a `$projectId` argument to `TextHelper::markdown()`, and the old override stopped every page that renders Markdown with a fatal error. Older Kanboard releases are unaffected.
+
 ## 1.0.0 — 2026-12-20
 
 ### Added
