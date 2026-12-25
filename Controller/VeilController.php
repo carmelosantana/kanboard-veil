@@ -4,6 +4,7 @@ namespace Kanboard\Plugin\Veil\Controller;
 
 use Kanboard\Controller\BaseController;
 use Kanboard\Core\Controller\AccessForbiddenException;
+use Kanboard\Plugin\Veil\Core\Lifecycle;
 
 /**
  * The privacy toggle, the settings page and the neutral page shown for a hidden project (spec F1–F3, F5).
@@ -89,8 +90,21 @@ class VeilController extends BaseController
         $this->response->redirect($this->helper->url->to('VeilController', 'show', ['plugin' => 'Veil']));
     }
 
+    /** The neutral page. Once privacy is off it has nothing to hide, so it gives way to the page it stood in for. */
     public function hidden(): void
     {
+        if (!$this->veilState->active()) {
+            $back = $this->request->getStringParam('back');
+            if (!is_string($back)) {
+                $back = '';
+            }
+            $pages = (array) session_get(Lifecycle::HIDDEN_PAGES);
+            $page = $pages[$back] ?? '';
+            unset($pages[$back]);
+            session_set(Lifecycle::HIDDEN_PAGES, $pages);
+            $this->response->redirect($this->localPage($page));
+            return;
+        }
         $this->response->html($this->helper->layout->app('Veil:hidden', ['title' => t('Hidden')]));
     }
 
@@ -126,6 +140,11 @@ class VeilController extends BaseController
         $returnTo = $this->request->isPost()
             ? $this->request->getRawValue('return_to')
             : $this->request->getStringParam('return_to');
+        return $this->localPage($returnTo);
+    }
+
+    private function localPage(mixed $returnTo): string
+    {
         // Accept only an origin-relative URL, as Harbor's density and theme forms do.
         if (!is_string($returnTo) || !preg_match('~^/(?!/)~', $returnTo)
             || str_contains($returnTo, '\\') || preg_match('/[[:cntrl:]]/', $returnTo)) {

@@ -255,6 +255,51 @@ class VeilControllerTest extends VeilHarness
         $this->assertStringNotContainsString('Secret Garden', $this->html);
     }
 
+    public function testTheNeutralPageSendsYouBackToTheHiddenPageOncePrivacyIsOff(): void
+    {
+        $page = '/kanboard/?controller=BoardViewController&action=show&project_id=' . $this->secret;
+        $this->enable($this->user, ['hidden' => [$this->secret]]);
+        $ticket = $this->visitHiddenProject($page);
+        $this->assertNotEmpty($ticket, 'Each hidden tab needs an opaque return key');
+
+        $this->container['veilSettings']->setEnabled($this->user, false);
+        $this->container['veilState']->forget();
+        $response = $this->request('hidden', ['back' => $ticket], method: 'GET');
+        $response->expects($this->once())->method('redirect')->with($page);
+        $response->expects($this->never())->method('html');
+
+        $this->controller()->hidden();
+    }
+
+    public function testTheNeutralPageGoesToTheDashboardWhenPrivacyIsOffAndNothingWasHidden(): void
+    {
+        $response = $this->request('hidden', method: 'GET');
+        $response->expects($this->once())->method('redirect')->with($this->dashboard());
+
+        $this->controller()->hidden();
+    }
+
+    public function testANonStringReturnKeyFallsBackToTheDashboard(): void
+    {
+        $response = $this->request('hidden', ['back' => ['missing']], method: 'GET');
+        $response->expects($this->once())->method('redirect')->with($this->dashboard());
+
+        $this->controller()->hidden();
+    }
+
+    public function testARefusedBackgroundRequestIsNotRememberedAsAPage(): void
+    {
+        $this->enable($this->user, ['hidden' => [$this->secret]]);
+        $this->visitHiddenProject('/kanboard/?controller=BoardAjaxController&action=check&project_id=' . $this->secret, ajax: true);
+
+        $this->container['veilSettings']->setEnabled($this->user, false);
+        $this->container['veilState']->forget();
+        $response = $this->request('hidden', method: 'GET');
+        $response->expects($this->once())->method('redirect')->with($this->dashboard());
+
+        $this->controller()->hidden();
+    }
+
     public function testCleanRoutesResolveToTheController(): void
     {
         $this->container['route']->enable();
@@ -265,6 +310,34 @@ class VeilControllerTest extends VeilHarness
         $this->assertSame(['controller' => 'VeilController', 'action' => 'hidden', 'plugin' => 'Veil'], $route->findRoute('privacy/hidden'));
         $this->assertSame(['controller' => 'VeilController', 'action' => 'toggle', 'plugin' => 'Veil'], $route->findRoute('privacy/toggle/on'));
         $this->assertSame('on', $this->container['request']->getStringParam('mode'));
+    }
+
+    /** A direct visit to the hidden project, as index.php would run it: Veil answers with the neutral page. */
+    private function visitHiddenProject(string $uri, bool $ajax = false): string
+    {
+        $this->signIn($this->user);
+        $this->route('BoardViewController');
+        unset($this->container['request']);
+        $this->container['request'] = new Request($this->container, [
+            'REQUEST_METHOD' => 'GET', 'PHP_SELF' => '/kanboard/index.php', 'REQUEST_URI' => $uri,
+        ] + ($ajax ? ['HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest'] : []), ['project_id' => (string) $this->secret]);
+        $response = $this->createMock(Response::class);
+        $ticket = '';
+        $response->expects($this->once())->method('redirect')
+            ->willReturnCallback(function ($url) use (&$ticket, $ajax) {
+                $this->assertStringContainsString('hidden', $url);
+                $this->assertStringNotContainsString('project_id', $url);
+                parse_str((string) parse_url($url, PHP_URL_QUERY), $params);
+                $ticket = $params['back'] ?? '';
+                if ($ajax) {
+                    $this->assertSame('', $ticket);
+                }
+            });
+        unset($this->container['response']);
+        $this->container['response'] = $response;
+        $this->bootstrap();
+        $this->route('VeilController', 'Veil', 'hidden');
+        return $ticket;
     }
 
     private function controller(): VeilController
