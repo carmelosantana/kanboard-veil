@@ -4,7 +4,7 @@
 
 ### Fixed
 
-- Other tabs refresh when privacy changes. A tab with unsaved edits stays covered until you switch back. This requires browser storage.
+- Other tabs refresh when privacy changes. A tab with unsaved edits stays covered until you switch back. This includes public boards and tasks you have open. It requires browser storage.
 - Switching privacy off in Harbor restores the original search, even for masked words.
 - Turning privacy off on the "This is hidden" page now returns to the page that was hidden, or to its board or task when that address was not a plain view. The neutral page used to reload itself, so the content looked hidden after privacy was off.
 

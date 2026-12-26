@@ -4,6 +4,7 @@ namespace Kanboard\Plugin\Veil\Test;
 
 require_once 'tests/units/Base.php';
 
+use Kanboard\Model\UserMetadataModel;
 use Kanboard\Plugin\Veil\Model\VeilSettings;
 use KanboardTests\units\Base;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -56,6 +57,32 @@ class VeilSettingsTest extends Base
         $this->container['userMetadataModel']->save(1, ['veil_revision' => (string) ($fourth + 10 ** 12)]);
         $settings->setEnabled(1, false);
         $this->assertSame($fourth + 10 ** 12 + 1, $settings->snapshot(1)[1], 'a clock set back never lowers it');
+    }
+
+    public function testTheRevisionIsReadUnderTheLockThatTheSaveCommits(): void
+    {
+        $model = new class ($this->container) extends UserMetadataModel {
+            public array $reads = [];
+
+            public function getAll($entity_id)
+            {
+                $this->reads[] = $this->db->getConnection()->inTransaction();
+
+                return parent::getAll($entity_id);
+            }
+        };
+        unset($this->container['userMetadataModel']);
+        $this->container['userMetadataModel'] = $model;
+
+        $this->settings()->setEnabled(1, true);
+        $this->assertTrue(end($model->reads));
+        $this->settings()->save(1, ['style' => 'first']);
+        $this->assertSame([true, true], array_slice($model->reads, -2), 'unchanged fields are read again under the lock');
+        $this->assertFalse($this->container['db']->getConnection()->inTransaction(), 'and the lock is released');
+        $this->assertTrue($this->settings()->get(1)['enabled']);
+
+        $this->assertNotSame([], $this->settings()->save(2, ['style' => 'nope']));
+        $this->assertSame([], $model->getAll(2), 'a refused save writes nothing');
     }
 
     public function testRoundTripOfEveryKey(): void

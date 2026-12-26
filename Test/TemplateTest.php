@@ -44,6 +44,9 @@ class TemplateTest extends VeilHarness
         $this->assertStringContainsString('data-veil-user="' . $this->user . '"', $html);
         $this->assertStringContainsString('data-veil-revision="' . $revision . '"', $html);
 
+        $this->assertStringContainsString($html, $this->container['helper']->hook->render('template:layout:head'),
+            'the head is the one part that core also renders for public boards and tasks');
+
         $this->container['veilSettings']->setEnabled($this->user, false);
         $this->assertStringContainsString('data-veil-revision="' . $revision . '"', $this->render('Veil:tabs', []),
             'the revision belongs to the mode this request was served with');

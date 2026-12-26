@@ -3,11 +3,20 @@
     'use strict';
     const base = new URL(document.currentScript.src).pathname;
     document.addEventListener('DOMContentLoaded', function () {
-        const curtain = document.getElementById('veil-draft');
-        if (!curtain) return;
+        const meta = document.querySelector('meta[name="veil-tabs"]');
+        if (!meta) return;
+        const curtain = document.createElement('dialog');
+        curtain.id = 'veil-draft';
+        curtain.setAttribute('aria-label', meta.dataset.heading);
+        curtain.append(...[['h2', meta.dataset.heading], ['p', meta.dataset.hint], ['p', meta.dataset.warning]].map(([name, text]) => {
+            const node = document.createElement(name);
+            node.textContent = text;
+            return node;
+        }));
+        document.body.append(curtain);
 
         const mode = document.documentElement.dataset.veil || 'off';
-        const mine = {revision: Number(curtain.dataset.veilRevision) || 0, mode: mode};
+        const mine = {revision: Number(meta.dataset.veilRevision) || 0, mode: mode};
 
         // Harbor's hidden return_to may contain a masked search term. Restore it only in transit. The form is known
         // by its buttons' addresses, because a saved word can mask its data-slot.
@@ -17,7 +26,7 @@
             }
         });
 
-        const key = base + ':' + curtain.dataset.veilUser;
+        const key = base + ':' + meta.dataset.veilUser;
         const title = document.title;
         const edits = new Set();
         let seen = mine.revision;
@@ -40,9 +49,10 @@
             }
         }
 
-        // A page that took long to load can announce a mode that has changed since, so older revisions are ignored.
+        // A page that took long to load can announce a mode that has changed since, so older revisions are ignored,
+        // unless a tab has reloaded and found that the server really went back (a restored database).
         function sync(next) {
-            if (!next || next.revision <= seen) return;
+            if (!next || (next.revision <= seen && !(next.after >= seen))) return;
             seen = next.revision;
             if (next.mode === mode) {
                 if (curtain.open) {
@@ -53,7 +63,7 @@
             }
             if (!curtain.open) curtain.showModal();
             // The browser shows the title outside the page, where the curtain does not reach.
-            document.title = curtain.dataset.title;
+            document.title = meta.dataset.title;
             if (![...edits].some(field => field.isConnected)) location.reload();
         }
 
@@ -74,7 +84,7 @@
                 sync(last);
             } else {
                 sessionStorage.removeItem(key);
-                localStorage.setItem(key, JSON.stringify(mine));
+                localStorage.setItem(key, JSON.stringify(behind ? {...mine, after: last.revision} : mine));
             }
         } catch (_) {
             // When browser storage is disabled, the toggle still works in this tab.

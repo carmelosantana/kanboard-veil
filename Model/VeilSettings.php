@@ -69,11 +69,47 @@ class VeilSettings extends Base
     }
 
     /**
+     * Run $write while holding the user's revision row, so saves happen one after another and the last one to commit
+     * has the highest revision. The first statement is an UPDATE: it takes the lock on every database Kanboard supports.
+     */
+    private function locked(int $userId, \Closure $write): mixed
+    {
+        $row = ['user_id' => $userId, 'name' => self::REVISION];
+        if (!$this->userMetadataModel->exists($userId, self::REVISION)) {
+            try {
+                $this->db->table('user_has_metadata')->insert($row + ['value' => '0']);
+            } catch (\Throwable) {
+                // Another request just added it.
+            }
+        }
+        $this->db->startTransaction();
+        try {
+            $this->db->table('user_has_metadata')->eq('user_id', $userId)->eq('name', self::REVISION)->update(['changed_on' => time()]);
+            $result = $write();
+            $this->db->closeTransaction();
+        } catch (\Throwable $error) {
+            $this->db->cancelTransaction();
+            throw $error;
+        }
+
+        return $result;
+    }
+
+    /**
      * Validate $input over the user's current settings and write every key, or write nothing.
      *
      * @return array<string, string> field => error message; empty on success
      */
     public function save(int $userId, array $input): array
+    {
+        $errors = $this->validate($userId, $input)[1];
+
+        // Validated again under the lock, so a field left out keeps what another tab has just saved.
+        return $errors !== [] ? $errors : $this->locked($userId, fn (): array => $this->write($userId, $input));
+    }
+
+    /** @return array<string, string> */
+    private function write(int $userId, array $input): array
     {
         [$values, $errors] = $this->validate($userId, $input);
         if ($errors !== []) {
@@ -95,10 +131,10 @@ class VeilSettings extends Base
 
     public function setEnabled(int $userId, bool $enabled): bool
     {
-        return $this->userMetadataModel->save($userId, [
+        return $this->locked($userId, fn (): bool => $this->userMetadataModel->save($userId, [
             self::KEYS['enabled'] => $enabled ? '1' : '0',
             self::REVISION => $this->nextRevision($userId),
-        ]);
+        ]));
     }
 
     /** @return array{0: array, 1: array<string, string>} */

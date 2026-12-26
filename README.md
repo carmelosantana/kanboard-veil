@@ -20,7 +20,8 @@ Switching privacy off on a hidden page takes you back to that page, or to its bo
 address was not a plain view. The last 32 hidden pages have
 separate return paths in your session. An expired or missing return path opens the dashboard.
 
-Other tabs in the same browser refresh when the mode changes. This needs JavaScript and browser
+Other tabs in the same browser refresh when the mode changes, public boards and tasks included. Pages
+that do not use Kanboard's own layout change on their next load. This needs JavaScript and browser
 storage. Veil shares only the mode and when it changed across tabs. If you have started editing in another tab, Veil
 covers that tab and its title to preserve your draft. Switch back to the previous mode to resume editing there.
 Reloading manually discards the draft. Check your screen before sharing, especially if browser

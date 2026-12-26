@@ -28,7 +28,8 @@ class Plugin extends Base
         // Spec F9: the stylesheet is one of the few things Veil adds while privacy is off.
         $this->hook->on('template:layout:css', ['template' => 'plugins/Veil/Assets/css/veil.css']);
         $this->hook->on('template:layout:js', ['template' => 'plugins/Veil/Assets/js/tabs.js']);
-        $this->hook->on('template:layout:bottom', ['template' => 'Veil:tabs']);
+        // In the head, because core leaves its other layout hooks out of public boards and tasks.
+        $this->template->hook->attach('template:layout:head', 'Veil:tabs');
         $this->helper->register('veil', '\\Kanboard\\Plugin\\Veil\\Helper\\VeilHelper');
         $this->template->hook->attach('template:user:sidebar:actions', 'Veil:user/sidebar');
         // Spec F2: without Harbor's user-menu rows the toggle is one item in core's dropdown.

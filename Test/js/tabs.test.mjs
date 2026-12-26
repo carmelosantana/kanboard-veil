@@ -16,13 +16,16 @@ function browser() {
         const fire = (type, event) => listeners[type]?.(event)
         let reloads = 0
         const curtain = {
-            dataset: {veilUser: '42', veilRevision: String(revision), title: 'Hidden'}, open: false,
-            showModal() { this.open = true }, close() { this.open = false }, addEventListener,
+            open: false, children: [], showModal() { this.open = true }, close() { this.open = false }, addEventListener,
+            append(...nodes) { this.children.push(...nodes) }, setAttribute() {},
         }
+        const meta = {dataset: {veilUser: '42', veilRevision: String(revision), title: 'Hidden', heading: 'Changed', hint: 'Turn it back', warning: 'Reloading discards'}}
         const document = {
             title: 'Secret Garden > Call Dana', addEventListener, documentElement: {dataset: {veil: mode}},
             currentScript: {src: 'https://test/k/plugins/Veil/Assets/js/tabs.js'},
-            getElementById: () => curtain,
+            querySelector: s => (s === 'meta[name="veil-tabs"]' ? meta : null),
+            createElement: name => (name === 'dialog' ? curtain : {name}),
+            body: {append(node) { assert.equal(node, curtain) }},
         }
         const tab = {
             fire, curtain, document, session, reloads: () => reloads,
@@ -122,6 +125,23 @@ test('when the server keeps answering with a lower revision, the tab reloads onc
     assert.equal(again.reloads(), 0)
     assert.equal(again.curtain.open, false)
     assert.match(again.stored(), /"off"/)
+})
+
+test('a draft that has seen the higher revision still hears what the server settled on', () => {
+    const b = browser()
+    const draft = b.open('off', 9)
+    draft.type()
+    const first = b.open('on', 3)
+    assert.equal(draft.curtain.open, false)
+    b.open('on', 3, first.session)
+    assert.equal(draft.curtain.open, true)
+    b.open('off', 4)
+    assert.equal(draft.curtain.open, false)
+})
+
+test('the curtain explains itself', () => {
+    const t = browser().open('off', 1)
+    assert.deepEqual(t.curtain.children.map(n => n.textContent), ['Changed', 'Turn it back', 'Reloading discards'])
 })
 
 test('unreadable storage and disabled storage leave the page usable', () => {
