@@ -4,6 +4,7 @@ namespace Kanboard\Plugin\Veil\Controller;
 
 use Kanboard\Controller\BaseController;
 use Kanboard\Core\Controller\AccessForbiddenException;
+use Kanboard\Plugin\Veil\Core\Guard;
 use Kanboard\Plugin\Veil\Core\Lifecycle;
 
 /**
@@ -147,7 +148,8 @@ class VeilController extends BaseController
     {
         // Accept only an origin-relative URL, as Harbor's density and theme forms do.
         if (!is_string($returnTo) || !preg_match('~^/(?!/)~', $returnTo)
-            || str_contains($returnTo, '\\') || preg_match('/[[:cntrl:]]/', $returnTo)) {
+            || str_contains($returnTo, '\\') || preg_match('/[[:cntrl:]]/', $returnTo)
+            || Guard::carriesToken($returnTo)) {
             return $this->helper->url->to('DashboardController', 'show');
         }
 

@@ -72,6 +72,17 @@ class ScrubberTest extends Base
         }
     }
 
+    public function testVeilsOwnTabIdentifiersAreNeverMasked(): void
+    {
+        $html = '<dialog data-veil-user="123" data-veil-revision="4155550134123456" data-other="Dana"></dialog>';
+        $matcher = new Matcher(['123', '4155550134123456', 'Dana']);
+        $out = (new Scrubber($matcher, 'blocks', false, [], 'hidden', ''))->html($html);
+
+        $this->assertStringContainsString('data-veil-user="123"', $out);
+        $this->assertStringContainsString('data-veil-revision="4155550134123456"', $out);
+        $this->assertStringContainsString('data-other="████"', $out);
+    }
+
     public function testExecutableScriptsAndStylesAreUntouched(): void
     {
         $html = '<script>var who = "Dana Whitlock";</script><script type="module">x("Dana")</script><style>.Dana{}</style>';

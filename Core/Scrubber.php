@@ -16,6 +16,8 @@ final class Scrubber
     public const MASKED_FIELD = 'veil_masked';
 
     private const PLAIN_ATTRIBUTES = ['title', 'alt', 'aria-label', 'placeholder', 'value', 'label', 'content'];
+    /** Veil's own numbers for telling tabs apart. A saved word such as "123" must not change them. */
+    private const OWN_ATTRIBUTES = ['data-veil-user', 'data-veil-revision'];
     /** Elements whose text is plain (no markup allowed or meaningful). */
     private const PLAIN_TEXT = ['title', 'option', 'textarea'];
     /** Elements whose content is raw text up to the closing tag. */
@@ -331,6 +333,9 @@ final class Scrubber
     /** @return ?string the new escaped attribute value, or null when unchanged */
     private function attribute(string $name, string $raw): ?string
     {
+        if (in_array($name, self::OWN_ATTRIBUTES, true)) {
+            return null;
+        }
         $zone = $this->zoneDepth > 0;
         $value = html_entity_decode($raw, ENT_QUOTES | ENT_HTML5, 'UTF-8');
 

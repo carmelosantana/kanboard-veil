@@ -35,6 +35,20 @@ class TemplateTest extends VeilHarness
         $this->assertStringNotContainsString('Privacy', $other);
     }
 
+    public function testTheTabCurtainCarriesTheUserAndTheRevisionOfThisPagesMode(): void
+    {
+        $this->container['veilSettings']->setEnabled($this->user, true);
+        $revision = $this->container['veilSettings']->snapshot($this->user)[1];
+        $html = $this->render('Veil:tabs', []);
+
+        $this->assertStringContainsString('data-veil-user="' . $this->user . '"', $html);
+        $this->assertStringContainsString('data-veil-revision="' . $revision . '"', $html);
+
+        $this->container['veilSettings']->setEnabled($this->user, false);
+        $this->assertStringContainsString('data-veil-revision="' . $revision . '"', $this->render('Veil:tabs', []),
+            'the revision belongs to the mode this request was served with');
+    }
+
     public function testTheDropdownFallbackIsATokenLinkBackToThisPage(): void
     {
         $_SERVER['REQUEST_URI'] = '/?controller=BoardViewController&action=show&project_id=4';

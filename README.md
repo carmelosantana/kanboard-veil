@@ -16,12 +16,13 @@ row in the user menu. Without Harbor, a **Privacy: on/off** item appears in Kanb
 2. Switch privacy on from the user menu, or with the switch at the top of the settings page.
 3. Switch it off the same way. Each user's setting is their own.
 
-Switching privacy off on a hidden page takes you back to that page. The last 32 hidden pages have
+Switching privacy off on a hidden page takes you back to that page, or to its board or task when the
+address was not a plain view. The last 32 hidden pages have
 separate return paths in your session. An expired or missing return path opens the dashboard.
 
 Other tabs in the same browser refresh when the mode changes. This needs JavaScript and browser
-storage. Veil shares only the mode across tabs. If you have started editing in another tab, Veil
-covers that tab to preserve your draft. Switch back to the previous mode to resume editing there.
+storage. Veil shares only the mode and when it changed across tabs. If you have started editing in another tab, Veil
+covers that tab and its title to preserve your draft. Switch back to the previous mode to resume editing there.
 Reloading manually discards the draft. Check your screen before sharing, especially if browser
 storage is disabled.
 

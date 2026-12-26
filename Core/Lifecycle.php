@@ -70,7 +70,7 @@ class Lifecycle extends Base
             if ($this->request->getMethod() === 'GET' && !$this->request->isAjax()) {
                 $params['back'] = bin2hex(random_bytes(12));
                 $pages = (array) session_get(self::HIDDEN_PAGES);
-                $pages[$params['back']] = (string) $this->request->getUri();
+                $pages[$params['back']] = $guard->hiddenPage();
                 session_set(self::HIDDEN_PAGES, array_slice($pages, -32, null, true));
             }
             $this->response->redirect($this->helper->url->to('VeilController', 'hidden', $params));

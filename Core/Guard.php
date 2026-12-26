@@ -16,6 +16,16 @@ class Guard extends Base
         'Harbor' => ['ThemeController', 'DensityController', 'KeysController'],
     ];
 
+    /** Core pages that only show something, so opening one again later is safe. */
+    private const VIEWS = [
+        'BoardViewController' => ['show'],
+        'TaskListController' => ['show'],
+        'TaskViewController' => ['show'],
+        'ProjectOverviewController' => ['show'],
+        'ProjectViewController' => ['show'],
+        'ActivityController' => ['project', 'task'],
+    ];
+
     /**
      * Spec R5: while privacy is on, a state-changing request from a locked form, or carrying mask glyphs anywhere in
      * its form fields or JSON body, is refused before the controller runs.
@@ -47,12 +57,39 @@ class Guard extends Base
         if (is_array($parts) && isset($parts['host'], $parts['path']) && $host !== ''
             && strcasecmp($parts['host'] . (isset($parts['port']) ? ':' . $parts['port'] : ''), $host) === 0) {
             $path = $parts['path'] . (isset($parts['query']) ? '?' . $parts['query'] : '');
-            if ($this->request->isSafeRedirectUri($path)) {
+            if ($this->request->isSafeRedirectUri($path) && !self::carriesToken($path)) {
                 return $path;
             }
         }
 
         return $this->helper->url->to('DashboardController', 'show');
+    }
+
+    /**
+     * Where a hidden request may return to once privacy is off: its own address when it is a plain view, else the
+     * task or board it belongs to. Following any other address later could repeat a change such as a removal.
+     */
+    public function hiddenPage(): string
+    {
+        $uri = (string) $this->request->getUri();
+        $actions = self::VIEWS[$this->router->getController()] ?? [];
+        if ((string) $this->router->getPlugin() === '' && in_array($this->router->getAction(), $actions, true) && !self::carriesToken($uri)) {
+            return $uri;
+        }
+        $projectId = $this->request->getIntegerParam('project_id');
+        if ($projectId > 0) {
+            return $this->helper->url->to('BoardViewController', 'show', ['project_id' => $projectId]);
+        }
+
+        return $this->helper->url->to('TaskViewController', 'show', ['task_id' => $this->request->getIntegerParam('task_id')]);
+    }
+
+    /** Core changes data over GET only with a CSRF token in the address, so such an address is never followed again. */
+    public static function carriesToken(string $uri): bool
+    {
+        parse_str((string) (explode('?', $uri, 2)[1] ?? ''), $query);
+
+        return array_key_exists('csrf_token', $query);
     }
 
     private static function carriesMask(array $values): bool

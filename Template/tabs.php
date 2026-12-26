@@ -1,5 +1,5 @@
 <?php if ($this->user->getId() > 0): ?>
-    <dialog id="veil-draft" data-user="<?= (int) $this->user->getId() ?>" aria-labelledby="veil-draft-title">
+    <dialog id="veil-draft" data-veil-user="<?= (int) $this->user->getId() ?>" data-veil-revision="<?= $this->veil->revision() ?>" data-title="<?= t('Privacy') ?>" aria-labelledby="veil-draft-title">
         <h2 id="veil-draft-title"><?= t('Privacy changed in another tab') ?></h2>
         <p><?= $this->veil->isOn()
             ? t('Turn privacy back on there to resume editing here.')

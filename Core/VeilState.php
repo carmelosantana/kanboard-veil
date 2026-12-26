@@ -26,8 +26,8 @@ class VeilState extends Base
     public bool $zonesUnavailable = false;
 
     private ?bool $excluded = null;
-    /** @var array<int, array> */
-    private array $settings = [];
+    /** @var array<int, array{0: array, 1: int}> settings and their revision, read together */
+    private array $snapshots = [];
 
     public function excluded(): bool
     {
@@ -65,12 +65,24 @@ class VeilState extends Base
     /** The current user's settings; defaults when nobody is signed in. */
     public function settings(): array
     {
+        return $this->snapshot()[0];
+    }
+
+    /** The revision that belongs to settings(), even when another tab has changed the mode since. */
+    public function revision(): int
+    {
+        return $this->snapshot()[1];
+    }
+
+    /** @return array{0: array, 1: int} */
+    private function snapshot(): array
+    {
         $userId = $this->userId();
         if ($userId <= 0) {
-            return $this->veilSettings->get(0);
+            return $this->veilSettings->snapshot(0);
         }
 
-        return $this->settings[$userId] ??= $this->veilSettings->get($userId);
+        return $this->snapshots[$userId] ??= $this->veilSettings->snapshot($userId);
     }
 
     /** @return list<int> */
@@ -86,6 +98,6 @@ class VeilState extends Base
 
     public function forget(): void
     {
-        $this->settings = [];
+        $this->snapshots = [];
     }
 }
