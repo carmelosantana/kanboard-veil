@@ -9,6 +9,7 @@ use Kanboard\Core\Http\Request;
 use Kanboard\Core\Http\Response;
 use Kanboard\Core\Security\Role;
 use Kanboard\Plugin\Veil\Controller\VeilController;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /** Toggle, settings page and neutral page (spec F1–F3, F5; plan Task 9). */
 class VeilControllerTest extends VeilHarness
@@ -255,6 +256,105 @@ class VeilControllerTest extends VeilHarness
         $this->assertStringNotContainsString('Secret Garden', $this->html);
     }
 
+    public function testTheNeutralPageSendsYouBackToTheHiddenPageOncePrivacyIsOff(): void
+    {
+        $page = '/kanboard/?controller=BoardViewController&action=show&project_id=' . $this->secret;
+        $this->enable($this->user, ['hidden' => [$this->secret]]);
+        $ticket = $this->visitHiddenProject($page);
+        $this->assertNotEmpty($ticket, 'Each hidden tab needs an opaque return key');
+
+        $this->container['veilSettings']->setEnabled($this->user, false);
+        $this->container['veilState']->forget();
+        $response = $this->request('hidden', ['back' => $ticket], method: 'GET');
+        $response->expects($this->once())->method('redirect')->with($page);
+        $response->expects($this->never())->method('html');
+
+        $this->controller()->hidden();
+    }
+
+    public function testTheNeutralPageGoesToTheDashboardWhenPrivacyIsOffAndNothingWasHidden(): void
+    {
+        $response = $this->request('hidden', method: 'GET');
+        $response->expects($this->once())->method('redirect')->with($this->dashboard());
+
+        $this->controller()->hidden();
+    }
+
+    public function testANonStringReturnKeyFallsBackToTheDashboard(): void
+    {
+        $response = $this->request('hidden', ['back' => ['missing']], method: 'GET');
+        $response->expects($this->once())->method('redirect')->with($this->dashboard());
+
+        $this->controller()->hidden();
+    }
+
+    public function testARefusedBackgroundRequestIsNotRememberedAsAPage(): void
+    {
+        $this->enable($this->user, ['hidden' => [$this->secret]]);
+        $this->visitHiddenProject('/kanboard/?controller=BoardAjaxController&action=check&project_id=' . $this->secret, ajax: true);
+
+        $this->container['veilSettings']->setEnabled($this->user, false);
+        $this->container['veilState']->forget();
+        $response = $this->request('hidden', method: 'GET');
+        $response->expects($this->once())->method('redirect')->with($this->dashboard());
+
+        $this->controller()->hidden();
+    }
+
+    /** @return array<string, array{string, string, array<string, string>}> */
+    public static function pagesThatAreNotPlainViews(): array
+    {
+        return [
+            'project removal' => ['ProjectStatusController', 'remove', '&csrf_token=abc'],
+            'token on a view' => ['BoardViewController', 'show', '&csrf_token=abc'],
+            'encoded token' => ['BoardViewController', 'show', '&csrf%5Ftoken=abc'],
+            'unknown action without a token' => ['TaskStatusController', 'close', ''],
+        ];
+    }
+
+    #[DataProvider('pagesThatAreNotPlainViews')]
+    public function testARememberedPageNeverRepeatsAChange(string $controller, string $action, string $extra): void
+    {
+        $this->enable($this->user, ['hidden' => [$this->secret]]);
+        $uri = "/kanboard/?controller=$controller&action=$action&project_id={$this->secret}$extra";
+        $ticket = $this->visitHiddenProject($uri, controller: $controller, action: $action);
+
+        $this->container['veilSettings']->setEnabled($this->user, false);
+        $this->container['veilState']->forget();
+        $response = $this->request('hidden', ['back' => $ticket], method: 'GET');
+        $response->expects($this->once())->method('redirect')->with(
+            $this->container['helper']->url->to('BoardViewController', 'show', ['project_id' => $this->secret])
+        );
+
+        $this->controller()->hidden();
+    }
+
+    public function testAPluginPageOfAHiddenProjectReturnsToTheBoard(): void
+    {
+        $this->enable($this->user, ['hidden' => [$this->secret]]);
+        $uri = "/kanboard/?controller=BoardViewController&action=show&plugin=Other&project_id={$this->secret}";
+        $ticket = $this->visitHiddenProject($uri, plugin: 'Other');
+
+        $this->container['veilSettings']->setEnabled($this->user, false);
+        $this->container['veilState']->forget();
+        $response = $this->request('hidden', ['back' => $ticket], method: 'GET');
+        $response->expects($this->once())->method('redirect')->with(
+            $this->container['helper']->url->to('BoardViewController', 'show', ['project_id' => $this->secret])
+        );
+
+        $this->controller()->hidden();
+    }
+
+    public function testToggleNeverReturnsToAnAddressThatCarriesAToken(): void
+    {
+        $response = $this->request('toggle', ['mode' => 'on'], [
+            'return_to' => '/kanboard/?controller=ProjectStatusController&action=remove&project_id=1&csrf%5Ftoken=abc',
+        ]);
+        $response->expects($this->once())->method('redirect')->with($this->dashboard());
+
+        $this->controller()->toggle();
+    }
+
     public function testCleanRoutesResolveToTheController(): void
     {
         $this->container['route']->enable();
@@ -265,6 +365,39 @@ class VeilControllerTest extends VeilHarness
         $this->assertSame(['controller' => 'VeilController', 'action' => 'hidden', 'plugin' => 'Veil'], $route->findRoute('privacy/hidden'));
         $this->assertSame(['controller' => 'VeilController', 'action' => 'toggle', 'plugin' => 'Veil'], $route->findRoute('privacy/toggle/on'));
         $this->assertSame('on', $this->container['request']->getStringParam('mode'));
+    }
+
+    /** A direct visit to the hidden project, as index.php would run it: Veil answers with the neutral page. */
+    private function visitHiddenProject(
+        string $uri,
+        bool $ajax = false,
+        string $controller = 'BoardViewController',
+        string $action = 'show',
+        string $plugin = '',
+    ): string {
+        $this->signIn($this->user);
+        $this->route($controller, $plugin, $action);
+        unset($this->container['request']);
+        $this->container['request'] = new Request($this->container, [
+            'REQUEST_METHOD' => 'GET', 'PHP_SELF' => '/kanboard/index.php', 'REQUEST_URI' => $uri,
+        ] + ($ajax ? ['HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest'] : []), ['project_id' => (string) $this->secret]);
+        $response = $this->createMock(Response::class);
+        $ticket = '';
+        $response->expects($this->once())->method('redirect')
+            ->willReturnCallback(function ($url) use (&$ticket, $ajax) {
+                $this->assertStringContainsString('hidden', $url);
+                $this->assertStringNotContainsString('project_id', $url);
+                parse_str((string) parse_url($url, PHP_URL_QUERY), $params);
+                $ticket = $params['back'] ?? '';
+                if ($ajax) {
+                    $this->assertSame('', $ticket);
+                }
+            });
+        unset($this->container['response']);
+        $this->container['response'] = $response;
+        $this->bootstrap();
+        $this->route('VeilController', 'Veil', 'hidden');
+        return $ticket;
     }
 
     private function controller(): VeilController

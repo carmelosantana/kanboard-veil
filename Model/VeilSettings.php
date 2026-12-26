@@ -21,6 +21,9 @@ class VeilSettings extends Base
     public const WORD_MAX = 64;
     public const VALUE_MAX = 255;
 
+    /** Grows with every save; not a setting, so get() and the API leave it out. */
+    private const REVISION = 'veil_revision';
+
     private const KEYS = [
         'enabled' => 'veil_enabled',
         'style' => 'veil_style',
@@ -33,13 +36,19 @@ class VeilSettings extends Base
     /** @return array{enabled: bool, style: string, categories: list<string>, words: list<string>, hidden: list<int>, avatars: bool} */
     public function get(int $userId): array
     {
+        return $this->snapshot($userId)[0];
+    }
+
+    /** @return array{0: array, 1: int} the settings and their revision from one read, so they always belong together */
+    public function snapshot(int $userId): array
+    {
         $raw = $userId > 0 ? $this->userMetadataModel->getAll($userId) : [];
         $read = fn (string $field) => $raw[self::KEYS[$field]] ?? null;
 
         $categories = $read('categories');
         $words = is_string($read('words')) ? json_decode($read('words'), true) : null;
 
-        return [
+        $settings = [
             'enabled' => $read('enabled') === '1',
             'style' => in_array($read('style'), Masker::STYLES, true) ? $read('style') : Masker::DEFAULT_STYLE,
             'categories' => is_string($categories)
@@ -49,6 +58,41 @@ class VeilSettings extends Base
             'hidden' => is_string($read('hidden')) ? self::ids($read('hidden')) : [],
             'avatars' => $read('avatars') !== '0',
         ];
+
+        return [$settings, (int) ($raw[self::REVISION] ?? 0)];
+    }
+
+    /** Microseconds, or one more than the last revision if the clock was set back. */
+    private function nextRevision(int $userId): string
+    {
+        return (string) max($this->snapshot($userId)[1] + 1, (int) (microtime(true) * 1_000_000));
+    }
+
+    /**
+     * Run $write while holding the user's revision row, so saves happen one after another and the last one to commit
+     * has the highest revision. The first statement is an UPDATE: it takes the lock on every database Kanboard supports.
+     */
+    private function locked(int $userId, \Closure $write): mixed
+    {
+        $row = ['user_id' => $userId, 'name' => self::REVISION];
+        if (!$this->userMetadataModel->exists($userId, self::REVISION)) {
+            try {
+                $this->db->table('user_has_metadata')->insert($row + ['value' => '0']);
+            } catch (\Throwable) {
+                // Another request just added it.
+            }
+        }
+        $this->db->startTransaction();
+        try {
+            $this->db->table('user_has_metadata')->eq('user_id', $userId)->eq('name', self::REVISION)->update(['changed_on' => time()]);
+            $result = $write();
+            $this->db->closeTransaction();
+        } catch (\Throwable $error) {
+            $this->db->cancelTransaction();
+            throw $error;
+        }
+
+        return $result;
     }
 
     /**
@@ -57,6 +101,15 @@ class VeilSettings extends Base
      * @return array<string, string> field => error message; empty on success
      */
     public function save(int $userId, array $input): array
+    {
+        $errors = $this->validate($userId, $input)[1];
+
+        // Validated again under the lock, so a field left out keeps what another tab has just saved.
+        return $errors !== [] ? $errors : $this->locked($userId, fn (): array => $this->write($userId, $input));
+    }
+
+    /** @return array<string, string> */
+    private function write(int $userId, array $input): array
     {
         [$values, $errors] = $this->validate($userId, $input);
         if ($errors !== []) {
@@ -70,6 +123,7 @@ class VeilSettings extends Base
             self::KEYS['words'] => self::encodeWords($values['words']),
             self::KEYS['hidden'] => implode(',', $values['hidden']),
             self::KEYS['avatars'] => $values['avatars'] ? '1' : '0',
+            self::REVISION => $this->nextRevision($userId),
         ]);
 
         return [];
@@ -77,7 +131,10 @@ class VeilSettings extends Base
 
     public function setEnabled(int $userId, bool $enabled): bool
     {
-        return $this->userMetadataModel->save($userId, [self::KEYS['enabled'] => $enabled ? '1' : '0']);
+        return $this->locked($userId, fn (): bool => $this->userMetadataModel->save($userId, [
+            self::KEYS['enabled'] => $enabled ? '1' : '0',
+            self::REVISION => $this->nextRevision($userId),
+        ]));
     }
 
     /** @return array{0: array, 1: array<string, string>} */

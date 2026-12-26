@@ -13,6 +13,12 @@ class VeilHelper extends Base
         return $this->veilState->settings()['enabled'];
     }
 
+    /** Which mode change this request was served with; tabs use it to tell a newer mode from an older one. */
+    public function revision(): int
+    {
+        return $this->veilState->revision();
+    }
+
     /** True when another plugin froze the text helper, so Markdown blocks cannot be zoned (spec R4). */
     public function zonesUnavailable(): bool
     {

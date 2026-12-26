@@ -212,3 +212,16 @@ form[data-veil-locked] :is(button[type="submit"], input[type="submit"], button:n
         grid-template-columns: 1fr 1fr;
     }
 }
+
+#veil-draft::backdrop {
+    background: #20242a;
+}
+
+#veil-draft[open] {
+    max-width: min(30rem, 85vw);
+    color: #20242a;
+    background: #fff;
+    padding: 1.5rem;
+    border: 0;
+    border-radius: 0.5rem;
+}

@@ -18,6 +18,9 @@ use Pimple\Exception\FrozenServiceException;
  */
 class Lifecycle extends Base
 {
+    /** Bounded list of return paths for independent hidden tabs. */
+    public const HIDDEN_PAGES = 'veil_hidden_page';
+
     private bool $started = false;
     private ?OutputFilter $filter = null;
 
@@ -62,7 +65,15 @@ class Lifecycle extends Base
         }
         $this->swapModels();
         if ($guard->isHiddenRequest()) {
-            $this->response->redirect($this->helper->url->to('VeilController', 'hidden', ['plugin' => 'Veil']));
+            $params = ['plugin' => 'Veil'];
+            // Only an opaque key travels in the neutral URL, even when several tabs refresh at once.
+            if ($this->request->getMethod() === 'GET' && !$this->request->isAjax()) {
+                $params['back'] = bin2hex(random_bytes(12));
+                $pages = (array) session_get(self::HIDDEN_PAGES);
+                $pages[$params['back']] = $guard->hiddenPage();
+                session_set(self::HIDDEN_PAGES, array_slice($pages, -32, null, true));
+            }
+            $this->response->redirect($this->helper->url->to('VeilController', 'hidden', $params));
 
             return;
         }
